@@ -5,8 +5,12 @@ import type { State } from '@/lib/core';
 import { amountText, extractUsernames } from '@/lib/parse';
 import { dayKey, fmtNum, formatGreeting, GREETING_MAX, greetingKind, greetingWord } from '@/lib/followup';
 
-/** Angka dari isian: koma atau titik sebagai desimal (18,5 atau 18.5). */
+/** Angka dari isian: koma atau titik sebagai desimal (18,5 atau 18.5). Isian kosong berarti "belum diisi" (null), bukan 0. */
 const parseNum = (s: string) => Number(String(s).trim().replace(',', '.'));
+const parseOng = (s: string) => (String(s).trim() === '' ? null : parseNum(s));
+/** Ongkir untuk ditampilkan; kosong berarti belum diisi. */
+const ongText = (n: number | null) => (n == null ? 'belum diisi' : `${fmtNum(n)}rb`);
+const ongStr = (n: number | null) => (n == null ? '' : String(n));
 
 type Post = State['posts'][number];
 type Row = Post['rows'][number];
@@ -646,8 +650,15 @@ function VerifiedPanel({ count, act }: { count: number; act: (b: unknown) => Pro
   );
 }
 
+/** Mengisi ongkir pelanggan lama yang masih kosong (ribuan, mis. 18 atau 18,5). */
+async function fillOngkir(username: string, greeting: string, act: (b: unknown) => Promise<void>) {
+  const ong = prompt(`Ongkir @${username} (ribuan, mis. 18 atau 18,5):`);
+  if (ong == null || ong.trim() === '' || !Number.isFinite(parseNum(ong))) return;
+  await act({ type: 'customer', username, ongkir: parseNum(ong), greeting });
+}
+
 /** Status chat lanjutan untuk pemenang pada hari itu, dengan isi pesannya dan tombol kirim manual. */
-function FollowupLine({ f, isCustomer, advanced, act }: { f: Followup; isCustomer: boolean; advanced: boolean; act: (b: unknown) => Promise<void> }) {
+function FollowupLine({ f, advanced, act }: { f: Followup; advanced: boolean; act: (b: unknown) => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const what = f.kind === 'new' || f.preview?.kind === 'new' ? 'permintaan alamat' : 'rekap total';
   const text = f.text || f.preview?.text || '';
@@ -670,15 +681,6 @@ function FollowupLine({ f, isCustomer, advanced, act }: { f: Followup; isCustome
       {text && <button className="mini" onClick={() => setOpen(!open)}>{open ? 'Tutup' : 'Lihat isinya'}</button>}
       {text && <button className="mini" onClick={() => copyText(text)}>Salin pesan</button>}
       <a className="mini linkbtn" href={`https://ig.me/m/${f.username}`} target="_blank" rel="noreferrer">Buka chat</a>
-      {!isCustomer && (
-        <button className="mini" onClick={async () => {
-          const ong = prompt(`Ongkir @${f.username} (ribuan, mis. 18). Disimpan sebagai pelanggan lama:`);
-          if (ong == null || ong.trim() === '' || !Number.isFinite(parseNum(ong))) return;
-          const g = prompt('Sapaan: ketik om, ka (kaa), atau sapaan custom (mis. Mann). Kosong = om:', 'om');
-          if (g == null) return;
-          await act({ type: 'customer', username: f.username, ongkir: parseNum(ong), greeting: formatGreeting(g) });
-        }}>Jadikan pelanggan lama</button>
-      )}
       {advanced && (
         <>
         <button className="mini" onClick={async () => { try { const j = await api('/api/action', { type: 'fudiag', username: f.username, day: f.day }); alert(j.lines.join('\n\n')); } catch (e) { alert((e as Error).message); } }}>Diagnosa</button>
@@ -710,7 +712,7 @@ function CustomersPanel({ customers, packingNote, act }: { customers: State['cus
   const [find, setFind] = useState('');
   const shown = customers.filter((c) => c.username.includes(find.trim().replace(/^@/, '').toLowerCase()));
   const save = async (username: string, ong: string, g: string) => {
-    await act({ type: 'customer', username, ongkir: parseNum(ong), greeting: g });
+    await act({ type: 'customer', username, ongkir: parseOng(ong), greeting: g });
   };
   const existing = customers.find((c) => c.username === user.trim().replace(/^@/, '').toLowerCase());
   return (
@@ -724,10 +726,10 @@ function CustomersPanel({ customers, packingNote, act }: { customers: State['cus
         className="seqrow"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (!user.trim() || ongkir === '') return;
+          if (!user.trim()) return;
           if (kind === 'custom' && !custom.trim()) return alert('Isi sapaan custom-nya, atau pilih om atau kaa.');
           // Akun yang sudah ada tidak dobel, tapi datanya ditimpa. Konfirmasi dulu supaya ongkir lama tidak hilang tanpa sadar.
-          if (existing && !confirm(`@${existing.username} sudah ada di daftar (ongkir ${fmtNum(existing.ongkir)}rb, sapaan ${greetingWord(existing.greeting)}).\n\nTimpa dengan ongkir ${fmtNum(parseNum(ongkir))}rb, sapaan ${greetingWord(greeting)}?`)) return;
+          if (existing && !confirm(`@${existing.username} sudah ada di daftar (ongkir ${ongText(existing.ongkir)}, sapaan ${greetingWord(existing.greeting)}).\n\nPerbarui dengan ongkir ${ongkir.trim() === '' ? '(tidak diubah)' : ongText(parseNum(ongkir))}, sapaan ${greetingWord(formatGreeting(greeting))}?`)) return;
           await save(user, ongkir, greeting);
           setUser('');
           setOngkir('');
@@ -749,7 +751,7 @@ function CustomersPanel({ customers, packingNote, act }: { customers: State['cus
       </form>
       {existing && (
         <p className="small warnline">
-          @{existing.username} sudah ada di daftar (ongkir {fmtNum(existing.ongkir)}rb, sapaan {greetingWord(existing.greeting)}). Menyimpan akan memperbarui datanya, bukan menambah baris baru.
+          @{existing.username} sudah ada di daftar (ongkir {ongText(existing.ongkir)}, sapaan {greetingWord(existing.greeting)}). Menyimpan akan memperbarui datanya, bukan menambah baris baru.
         </p>
       )}
       {customers.length > 8 && <input placeholder="Cari akun…" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Cari pelanggan" />}
@@ -757,19 +759,19 @@ function CustomersPanel({ customers, packingNote, act }: { customers: State['cus
         {shown.map((c) => (
           <li key={c.username}>
             <span>
-              @{c.username} <span className="muted small">· ongkir {fmtNum(c.ongkir)}rb · sapaan {greetingWord(c.greeting)}</span>
+              @{c.username} <span className={c.ongkir == null ? 'small warnline' : 'muted small'}>· ongkir {ongText(c.ongkir)} · sapaan {greetingWord(c.greeting)}</span>
             </span>
             <span>
-              <button className="mini" onClick={() => { const v = prompt(`Ongkir baru untuk @${c.username} (ribuan):`, fmtNum(c.ongkir)); if (v != null && v.trim() !== '' && Number.isFinite(parseNum(v))) save(c.username, v.trim(), c.greeting); }}>Ubah ongkir</button>
+              <button className="mini" onClick={() => { const v = prompt(`Ongkir @${c.username} (ribuan, mis. 18 atau 18,5):`, c.ongkir == null ? '' : fmtNum(c.ongkir)); if (v != null && v.trim() !== '' && Number.isFinite(parseNum(v))) save(c.username, v.trim(), c.greeting); }}>Ubah ongkir</button>
               <select
                 className="mini sapaansel"
                 aria-label={`Sapaan untuk @${c.username}`}
                 value={greetingKind(c.greeting)}
                 onChange={(e) => {
                   const v = e.target.value;
-                  if (v !== 'custom') return void save(c.username, String(c.ongkir), v);
+                  if (v !== 'custom') return void save(c.username, ongStr(c.ongkir), v);
                   const g = prompt(`Sapaan custom untuk @${c.username} (mis. Mann):`, greetingKind(c.greeting) === 'custom' ? c.greeting : '');
-                  if (g != null && g.trim()) save(c.username, String(c.ongkir), g);
+                  if (g != null && g.trim()) save(c.username, ongStr(c.ongkir), g);
                 }}
               >
                 <option value="om">om</option>
@@ -824,7 +826,19 @@ function ResultBox({ p, result, followup, customers, advanced, act }: { p: Post;
           <span className="small warnline" title={result.dm.error || undefined}>⚠ Instagram melapor error saat DM ke @{result.dm.username}, tapi DM mungkin sudah sampai. Cek kotak pesan penerima sebelum kirim ulang.</span>
         )}
         {result.status === 'winner' && result.dm?.status === 'sending' && <span className="muted small">DM sedang dikirim…</span>}
-        {followup && <FollowupLine f={followup} isCustomer={customers.some((c) => c.username === followup.username)} advanced={advanced} act={act} />}
+        {result.status === 'winner' && result.username && (() => {
+          const known = customers.find((c) => c.username === result.username);
+          return known ? (
+            <span className={known.ongkir == null ? 'small warnline' : 'small won'}>
+              ✓ Pelanggan lama · ongkir {ongText(known.ongkir)} · {greetingWord(known.greeting)}{' '}
+              {known.ongkir == null && <button className="mini" onClick={() => fillOngkir(known.username, known.greeting, act)}>Isi ongkir</button>}
+            </span>
+          ) : (
+            // Satu ketuk: akunnya langsung masuk. Ongkir dan sapaan diisi belakangan (mis. dari webapp ongkir).
+            <button className="mini" onClick={() => act({ type: 'customer', username: result.username, ongkir: null, greeting: 'om', overwrite: false })} title="Masukkan akun ini ke daftar Pelanggan lama. Ongkir dan sapaan bisa diisi belakangan.">➕ Jadikan pelanggan lama</button>
+          );
+        })()}
+        {followup && <FollowupLine f={followup} advanced={advanced} act={act} />}
         {result.status === 'winner' && !(result.dm?.status === 'sent' && result.dm.username === result.username) && (
           <button
             className="mini dmbtn"

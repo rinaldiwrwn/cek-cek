@@ -429,3 +429,15 @@ test('pemutus panggilan Instagram: mengenali blokir API dan menentukan kapan bol
   assert.match(blockedMessage(b), /Coba lagi sekarang/);
   assert.equal(blockRetryMs(), 3_600_000); // bawaan 60 menit
 });
+
+test('pelanggan lama tanpa ongkir: rekap tidak dibuat dengan angka tebakan', async () => {
+  const { decideFollowup } = await import('../lib/followup');
+  const now = Date.parse('2026-11-24T10:00:00Z');
+  const base = { now, firstDmAt: now - 3_600_000, undecided: 0, lastReplyAt: now - 60_000, wins: [{ postId: '1', amount: 100, closeAt: now - 7_200_000, dmSent: true }] };
+  const d = decideFollowup({ ...base, customer: { ongkir: null, greeting: 'om' } });
+  assert.equal(d.action, 'wait');
+  assert.match((d as any).reason, /Ongkir pelanggan ini belum diisi/);
+  assert.equal(decideFollowup({ ...base, customer: { ongkir: null, greeting: 'om' }, force: true }).action, 'wait'); // kirim manual pun tidak
+  assert.equal(decideFollowup({ ...base, customer: { ongkir: 10, greeting: 'om' } }).action, 'send'); // sesudah diisi
+  assert.equal(decideFollowup({ ...base, customer: null }).action, 'send'); // pelanggan baru tetap diminta alamat
+});
