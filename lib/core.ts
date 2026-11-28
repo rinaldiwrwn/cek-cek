@@ -761,7 +761,8 @@ export async function setCustomer(rawUser: string, ongkir: number | null, greeti
   const row = (await q('SELECT ongkir, greeting FROM customers WHERE username = $1', [username]))[0];
   const previous = row ? { ongkir: (row.ongkir ?? null) as number | null, greeting: row.greeting as string } : null;
   // overwrite: false = jangan timpa akun yang sudah ada (pemanggil bertanya dulu ke pengguna).
-  if (previous && opts.overwrite === false) return { previous, written: false };
+  // Ongkir yang masih kosong hanya dilengkapi, bukan ditimpa, jadi tidak perlu bertanya.
+  if (previous && previous.ongkir != null && opts.overwrite === false) return { previous, written: false };
   await q(
     `INSERT INTO customers (username, ongkir, greeting, updated_at) VALUES ($1,$2,$3,$4)
      ON CONFLICT (username) DO UPDATE SET ongkir = COALESCE($2, customers.ongkir), greeting = $3, updated_at = $4`, // ongkir kosong tidak menghapus ongkir yang sudah ada
