@@ -89,7 +89,7 @@ export type Decision =
 export function decideFollowup(o: {
   now: number;
   wins: Win[]; // semua kemenangan akun itu di hari tersebut
-  customer: { ongkir: number; greeting: string } | null;
+  customer: { ongkir: number | null; greeting: string } | null;
   lastReplyAt: number | null; // pesan terakhir dari pelanggan
   firstDmAt: number; // DM pemenang pertama di hari itu
   undecided: number; // lelang hari itu yang belum close atau belum punya hasil
@@ -103,6 +103,8 @@ export function decideFollowup(o: {
   if (now - lastReplyAt > REPLY_WINDOW_MS) return { action: 'expired', reason: 'Jendela balasan 24 jam sudah lewat. Kirim manual lewat Instagram.' };
 
   if (!customer) return { action: 'send', kind: 'new', text: o.newText || NEW_CUSTOMER_TEXT };
+  // Pelanggan lama yang ongkirnya belum diisi: rekap tidak dibuat dengan angka tebakan.
+  if (customer.ongkir == null) return { action: 'wait', reason: 'Ongkir pelanggan ini belum diisi di Pelanggan lama' };
 
   if (o.undecided > 0 && !o.force) return { action: 'wait', reason: `Menunggu ${o.undecided} lelang hari itu selesai` };
   const unsent = wins.filter((w) => !w.dmSent).length;

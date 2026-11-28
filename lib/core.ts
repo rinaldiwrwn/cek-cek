@@ -754,18 +754,19 @@ export async function setAutoFollowup(on: boolean) {
   await setKv('autoFollowup', { on, since: Date.now() });
 }
 
-export async function setCustomer(rawUser: string, ongkir: number, greeting: string, opts: { overwrite?: boolean } = {}) {
+export async function setCustomer(rawUser: string, ongkir: number | null, greeting: string, opts: { overwrite?: boolean } = {}) {
   const username = cleanUsername(rawUser);
   if (!username) throw new Error('Username tidak valid');
-  if (!Number.isFinite(ongkir) || ongkir < 0 || ongkir > 100_000) throw new Error('Ongkir tidak valid (isi dalam ribuan, mis. 18 atau 18,5)');
+  if (ongkir != null && (!Number.isFinite(ongkir) || ongkir < 0 || ongkir > 100_000)) throw new Error('Ongkir tidak valid (isi dalam ribuan, mis. 18 atau 18,5)');
   const row = (await q('SELECT ongkir, greeting FROM customers WHERE username = $1', [username]))[0];
-  const previous = row ? { ongkir: row.ongkir as number, greeting: row.greeting as string } : null;
+  const previous = row ? { ongkir: (row.ongkir ?? null) as number | null, greeting: row.greeting as string } : null;
   // overwrite: false = jangan timpa akun yang sudah ada (pemanggil bertanya dulu ke pengguna).
-  if (previous && opts.overwrite === false) return { previous, written: false };
+  // Ongkir yang masih kosong hanya dilengkapi, bukan ditimpa, jadi tidak perlu bertanya.
+  if (previous && previous.ongkir != null && opts.overwrite === false) return { previous, written: false };
   await q(
     `INSERT INTO customers (username, ongkir, greeting, updated_at) VALUES ($1,$2,$3,$4)
-     ON CONFLICT (username) DO UPDATE SET ongkir = $2, greeting = $3, updated_at = $4`,
-    [username, Math.round(ongkir * 100) / 100, formatGreeting(greeting), iso(Date.now())],
+     ON CONFLICT (username) DO UPDATE SET ongkir = COALESCE($2, customers.ongkir), greeting = $3, updated_at = $4`, // ongkir kosong tidak menghapus ongkir yang sudah ada
+    [username, ongkir == null ? null : Math.round(ongkir * 100) / 100, formatGreeting(greeting), iso(Date.now())],
   );
   // Data lama (kalau akunnya sudah ada) dikembalikan supaya penyimpanan yang menimpa bisa diberitahukan ke pemanggil.
   return { previous, written: true };
@@ -776,7 +777,7 @@ export async function getCustomer(rawUser: string) {
   const username = cleanUsername(rawUser);
   if (!username) return null;
   const row = (await q('SELECT username, ongkir, greeting FROM customers WHERE username = $1', [username]))[0];
-  return row ? { username: row.username as string, ongkir: row.ongkir as number, greeting: cleanGreeting(row.greeting) } : null;
+  return row ? { username: row.username as string, ongkir: (row.ongkir ?? null) as number | null, greeting: cleanGreeting(row.greeting) } : null;
 }
 
 export async function removeCustomer(rawUser: string) {
@@ -801,7 +802,7 @@ async function followupContext(username: string, day: string) {
   return {
     wins: winList,
     undecided: Number(undecided[0]?.n ?? 0),
-    customer: customer.length ? { ongkir: customer[0].ongkir as number, greeting: customer[0].greeting as string } : null,
+    customer: customer.length ? { ongkir: (customer[0].ongkir ?? null) as number | null, greeting: customer[0].greeting as string } : null,
     firstDmAt: sent.length ? Math.min(...sent.map((w) => toMs(w.dm_at)!)) : now,
     recipient: recipient || null,
   };
@@ -1003,7 +1004,7 @@ export async function getState() {
     autoReply,
     autoDm,
     autoFollowup,
-    customers: customers.map((c) => ({ username: c.username as string, ongkir: c.ongkir as number, greeting: cleanGreeting(c.greeting) })),
+    customers: customers.map((c) => ({ username: c.username as string, ongkir: (c.ongkir ?? null) as number | null, greeting: cleanGreeting(c.greeting) })),
     followups,
     transferSet: !!transferInfo(),
     dmDelaySec: AUTO_DM_DELAY / 1000,

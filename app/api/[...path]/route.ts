@@ -35,7 +35,7 @@ async function action(req: Request) {
     else if (b.type === 'autodm') await setAutoDm(!!b.on);
     else if (b.type === 'unblock') await retryInstagram();
     else if (b.type === 'autofollowup') await setAutoFollowup(!!b.on);
-    else if (b.type === 'customer') await setCustomer(String(b.username ?? ''), Number(b.ongkir), String(b.greeting ?? 'om'));
+    else if (b.type === 'customer') await setCustomer(String(b.username ?? ''), b.ongkir === null || b.ongkir === undefined || b.ongkir === '' ? null : Number(b.ongkir), String(b.greeting ?? 'om'), { overwrite: b.overwrite !== false });
     else if (b.type === 'delcustomer') await removeCustomer(String(b.username ?? ''));
     else if (b.type === 'fudiag' && typeof b.username === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(String(b.day))) return json({ ok: true, lines: await diagnoseFollowup(b.username, String(b.day)) });
     else if (b.type === 'followup' && typeof b.username === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(String(b.day))) await processFollowup(b.username, String(b.day), true);
