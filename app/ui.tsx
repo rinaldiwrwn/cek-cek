@@ -161,11 +161,13 @@ export function Dashboard() {
     };
   }, [focus]);
   const offset = useRef(0);
+  const pausedRef = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
       const s: State = await api('/api/state');
       offset.current = s.now - Date.now();
+      pausedRef.current = s.paused.on;
       setState(s);
       setError('');
     } catch (e) {
@@ -187,7 +189,7 @@ export function Dashboard() {
 
   useEffect(() => {
     const visible = () => document.visibilityState === 'visible';
-    const tick = () => visible() && api('/api/tick', {}).catch(() => {});
+    const tick = () => visible() && !pausedRef.current && api('/api/tick', {}).catch(() => {}); // jeda otomatis: halaman ini juga berhenti memicu pembacaan
     tick();
     refresh();
     const a = setInterval(() => visible() && refresh(), 4000);
@@ -235,6 +237,15 @@ export function Dashboard() {
       {state.mock && <p className="note">Mode demo: semua data di bawah ini palsu dan tidak ada komentar yang dikirim ke Instagram.</p>}
       {!state.setup.token && <p className="note warn">Token Instagram belum diisi (<code>IG_ACCESS_TOKEN</code>). Lihat langkah di README.</p>}
       {!state.setup.cron && !state.mock && <p className="note warn">Pemicu per menit belum diatur (<code>CRON_SECRET</code>). Komentar otomatis hanya jalan selama dashboard ini terbuka.</p>}
+      {state.paused.on && (
+        <section className="note warn">
+          <strong>Jeda otomatis menyala.</strong>{' '}
+          <span className="small">
+            Tidak ada pembacaan komentar, komentar terjadwal, balasan, atau DM otomatis, dan tidak ada panggilan ke Instagram dari dashboard sejak {time(state.paused.since!)}.
+            Data bid tidak diperbarui. Tombol yang kamu tekan sendiri (Muat ulang, Kirim, dan sejenisnya) tetap memanggil Instagram satu kali per tekanan, jadi jangan ditekan kalau ingin nol panggilan.
+          </span>
+        </section>
+      )}
       {state.igBlocked && (
         <section className="note bad blocked">
           <strong>Instagram memblokir akses API ({state.igBlocked.message}).</strong>
@@ -280,6 +291,17 @@ export function Dashboard() {
           }}
         >
           Auto-balas bid +: {state.autoReply.on ? 'nyala' : 'mati'}
+        </button>
+        <button
+          className={state.paused.on ? 'on-switch' : ''}
+          aria-pressed={state.paused.on}
+          onClick={() => {
+            if (!state.paused.on && !confirm('Nyalakan jeda otomatis?\n\nSemua pekerjaan otomatis berhenti total: tidak ada pembacaan komentar tiap detik atau tiap menit, dan tidak ada komentar terjadwal, balasan, DM, atau chat lanjutan otomatis. Dashboard juga tidak memanggil Instagram sama sekali, kecuali kamu menekan tombol sendiri.\n\nData bid tidak akan diperbarui selama jeda. Pemantauan bid dan penetapan pemenang kamu lakukan dari aplikasi Instagram.')) return;
+            if (state.paused.on && !confirm('Matikan jeda otomatis?\n\nPembacaan komentar otomatis berjalan lagi. Komentar, balasan, dan DM otomatis tetap hanya jalan kalau tombol masing-masing kamu nyalakan.')) return;
+            act({ type: 'pause', on: !state.paused.on });
+          }}
+        >
+          Jeda otomatis: {state.paused.on ? 'NYALA' : 'mati'}
         </button>
         <button
           className={state.autoDm.on ? 'on-switch' : ''}
