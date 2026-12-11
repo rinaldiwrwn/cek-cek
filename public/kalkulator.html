@@ -92,7 +92,8 @@ details .grid2{margin-top:6px}
       <label>Ongkir riil yang kamu bayar (Rp)<small id="shiphint">Kosongkan: sama dengan ongkir ditagih × kurs tengah</small><input id="ship" type="number" min="0" step="any" inputmode="decimal"></label>
       <label>Modal barang (Rp)<input id="cost" type="number" min="0" step="any" inputmode="decimal"></label>
       <label>Biaya lain (Rp)<small>Packing, dokumen, dll.</small><input id="other" type="number" min="0" step="any" inputmode="decimal"></label>
-      <label>Komisi Chrono24 (%)<small>Dari harga barang, tanpa ongkir</small><input data-k="c24" type="number" step="any"></label>
+      <label>Komisi Chrono24 (%)<input data-k="c24" type="number" step="any"></label>
+      <label>Komisi Chrono24 dihitung dari<select data-k="c24base"><option value="all">Harga barang + ongkir</option><option value="item">Harga barang saja</option></select></label>
     </div>
   </div>
   <div class="box">
@@ -126,9 +127,10 @@ details .grid2{margin-top:6px}
     <label>Fee metode (%)<input data-m="pct" type="number" step="any"></label>
     <label>Potongan tetap (<span class="curl">USD</span>)<small>SWIFT/perantara</small><input data-m="fix" type="number" step="any"></label>
     <label>Selisih kurs (%)<small>Di bawah kurs tengah</small><input data-m="spread" type="number" step="any"></label>
+    <label>Kurs aktual (Rp)<small>Opsional, menggantikan selisih kurs</small><input data-m="rate" type="number" step="any" placeholder="otomatis"></label>
     <label>Biaya terima (Rp)<input data-m="idr" type="number" step="any"></label>
   </div>
-  <p class="note" id="mnote"></p>
+  <p class="note"><span id="mnote"></span> <a id="wiselink" href="https://wise.com/id/currency-converter/usd-to-idr-rate">Buka kalkulator kurs Wise</a></p>
 </section>
 
 <section class="box rev">
@@ -144,23 +146,27 @@ details .grid2{margin-top:6px}
   </div>
 </section>
 
-<p class="foot">Tarif PayPal bawaan dari <a href="https://www.paypal.com/id/webapps/mpp/merchant-fees">PayPal Merchant Fees</a> (versi 28 Oktober 2026): penjual di Indonesia menerima pembayaran internasional 4,40% + fee tetap (USD 0,30; EUR 0,35; GBP 0,20; SGD 0,50; AUD 0,30), dan tarik dana ke rekening IDR gratis di atas Rp 1.500.000, Rp 16.000 di bawahnya. PayPal menyebut selisih kurs 3,0% di atas kurs dasarnya sendiri; dibanding kurs Google hasilnya biasanya lebih lebar, jadi bawaannya 3,5% seperti di sheet kamu. Komisi Chrono24 6,82% dan biaya transfer langsung adalah perkiraan; sesuaikan dengan invoice dan mutasi rekening. Isian tersimpan di browser ini.</p>
+<p class="foot">Tarif PayPal bawaan dari <a href="https://www.paypal.com/id/webapps/mpp/merchant-fees">PayPal Merchant Fees</a> (versi 28 Oktober 2026): penjual di Indonesia menerima pembayaran internasional 4,40% + fee tetap (USD 0,30; EUR 0,35; GBP 0,20; SGD 0,50; AUD 0,30), dan tarik dana ke rekening IDR gratis di atas Rp 1.500.000, Rp 16.000 di bawahnya. PayPal menyebut selisih kurs 3,0% di atas kurs dasarnya sendiri; dibanding kurs Google hasilnya biasanya lebih lebar, jadi bawaannya 3,5% seperti di sheet kamu. Komisi Chrono24 6,95% dan biaya transfer langsung adalah perkiraan; sesuaikan dengan invoice dan mutasi rekening. Rumus fee PayPal ini cocok dengan transaksi nyata: 4,40% × USD 224,00 + USD 0,30 = USD 10,16. Isian tersimpan di browser ini.</p>
 </main>
 
 <script>
 {
-const DEF={price:300,cur:'USD',shipc:60,rate:18378,ship:'',cost:0,other:0,target:5000000,
- c24:6.82,pp_spread:3.5,pp_rate:'',pp_pct:4.4,pp_fix:0.30,method:'wise',
- m:{wise:{pct:0,fix:0,spread:0,idr:0},wire:{pct:0,fix:25,spread:1.5,idr:0},bank:{pct:0,fix:10,spread:1.5,idr:0},wu:{pct:0,fix:0,spread:3,idr:0}}};
+const DEF={price:300,cur:'USD',shipc:60,rate:18378,ship:1012000,c24base:'all',cost:0,other:0,target:5000000,
+ c24:6.95,pp_spread:3.5,pp_rate:'',pp_pct:4.4,pp_fix:0.30,method:'wise',
+ m:{wise:{pct:0,fix:0,spread:0,idr:0,rate:''},wire:{pct:0,fix:25,spread:1.5,idr:0,rate:''},bank:{pct:0,fix:10,spread:1.5,idr:0,rate:''},wu:{pct:0,fix:0,spread:3,idr:0,rate:''}}};
 const FIX={USD:0.30,EUR:0.35,GBP:0.20,SGD:0.50,AUD:0.30};
-const MET={wise:['Wise','Bawaan: pembeli menanggung biaya Wise dan dana masuk ke rekening IDR di kurs tengah. Kalau kamu menerima valas lalu konversi sendiri, isi fee konversinya (biasanya di bawah 1%).'],
+const MET={wise:['Wise','Wise memakai kurs tengah dan menampilkan biayanya terpisah. Bawaan: pembeli menanggung biaya Wise dan dana masuk ke rekening IDR di kurs tengah. Kalau kamu menerima USD lalu konversi sendiri, cek kurs dan biayanya di kalkulator wise.com, lalu isi di sini.'],
  wire:['Wire (SWIFT)','Transfer internasional biasanya kena potongan bank perantara dan bank penerima, plus kurs beli bank. Angka bawaan perkiraan; cocokkan dengan mutasi.'],
  bank:['Direct to bank','Transfer ke rekening valas/IDR kamu. Isi potongan dan kurs sesuai mutasi rekening.'],
  wu:['Western Union','Biasanya tanpa biaya terima, tapi kurs WU umumnya di bawah kurs tengah.']};
 const CH=[['c24pp',1,'pp'],['pp',0,'pp'],['c24d',1,'m'],['d',0,'m']];
-const KEY='kalk-jual-v2';
+const KEY='kalk-jual-v3';
 let S;
-try{S=Object.assign(structuredClone(DEF),JSON.parse(localStorage.getItem(KEY)||'{}'));S.m=Object.assign(structuredClone(DEF.m),S.m||{})}catch(e){S=structuredClone(DEF)}
+try{
+ let o=JSON.parse(localStorage.getItem(KEY)||'null');
+ if(!o){o={};const v2=JSON.parse(localStorage.getItem('kalk-jual-v2')||'{}');for(const k of ['price','cur','shipc','rate','cost','other','target','method','pp_spread','pp_rate'])if(k in v2)o[k]=v2[k]}
+ S=Object.assign(structuredClone(DEF),o);const m=structuredClone(DEF.m);for(const k in m)Object.assign(m[k],(S.m||{})[k]||{});S.m=m;
+}catch(e){S=structuredClone(DEF)}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
 const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
@@ -174,15 +180,15 @@ const shipRp=()=>blank(S.ship)?num(S.shipc)*num(S.rate):num(S.ship);
 
 function calc(c,P){
  const [,c24,kind]=CH.find(x=>x[0]===c),K=num(S.rate),charge=P+num(S.shipc);
- const comm=c24?P*num(S.c24)/100:0;
+ const base=S.c24base==='item'?P:charge,comm=c24?base*num(S.c24)/100:0;
  let pay,R,idr=0,payNote,rateNote;
  if(kind==='pp'){pay=charge*num(S.pp_pct)/100+num(S.pp_fix);R=ppRate();payNote=pct(num(S.pp_pct))+' × '+fx(charge)+' + '+fx(num(S.pp_fix));rateNote='kurs PayPal '+rp(R)}
- else{const m=S.m[S.method];pay=charge*num(m.pct)/100+num(m.fix);R=K*(1-num(m.spread)/100);idr=num(m.idr);payNote=(num(m.pct)?pct(num(m.pct))+' + ':'')+fx(num(m.fix));rateNote='kurs '+rp(R)}
+ else{const m=S.m[S.method];pay=charge*num(m.pct)/100+num(m.fix);R=blank(m.rate)?K*(1-num(m.spread)/100):num(m.rate);idr=num(m.idr);payNote=(num(m.pct)?pct(num(m.pct))+' + ':'')+fx(num(m.fix));rateNote='kurs '+rp(R)}
  const rec=Math.max(charge-comm-pay,0),recRp=rec*R;
  if(kind==='pp')idr+=recRp>0&&recRp<1500000?16000:0;
  const gross=charge*K,conv=rec*(K-R),loc=shipRp()+num(S.other);
  const net=recRp-idr-loc;
- const rows=[['Komisi Chrono24',comm*K,fx(comm)+' ('+pct(num(S.c24))+' dari harga barang)'],
+ const rows=[['Komisi Chrono24',comm*K,fx(comm)+' ('+pct(num(S.c24))+(S.c24base==='item'?' dari harga barang)':' dari barang + ongkir)')],
   [kind==='pp'?'Fee PayPal':'Potongan '+MET[S.method][0],pay*K,fx(pay)+' · '+payNote],
   ['Selisih kurs',conv,'Diterima '+fx(rec)+' · '+rateNote],
   [kind==='pp'?'Biaya tarik dana':'Biaya terima',idr,kind==='pp'?'Penarikan di bawah Rp 1.500.000':''],
@@ -218,7 +224,7 @@ function render(){
  const T=num(S.target);
  $('revout').innerHTML=CH.map(([c])=>{const p=solve(c,T);return `<div><span>${name(c)}</span><b>${isFinite(p)?fx(Math.ceil(p*100)/100):'—'}</b><span>${isFinite(p)&&num(S.cost)?'laba '+rp(T-num(S.cost)):'+ ongkir '+fx(num(S.shipc))}</span></div>`}).join('');
  document.querySelectorAll('[data-seg]').forEach(s=>s.innerHTML=Object.keys(MET).map(k=>`<button type="button" data-met="${k}" aria-pressed="${k===S.method}">${MET[k][0]}</button>`).join(''));
- $('mname').textContent=MET[S.method][0];$('mnote').textContent=MET[S.method][1];
+ $('mname').textContent=MET[S.method][0];$('wiselink').hidden=S.method!=='wise';$('wiselink').href='https://wise.com/id/currency-converter/'+S.cur.toLowerCase()+'-to-idr-rate';$('mnote').textContent=MET[S.method][1];
  $('ppnote').textContent='Kurs PayPal yang dipakai: '+rp(ppRate())+(blank(S.pp_rate)?' (kurs tengah dikurangi '+pct(num(S.pp_spread))+'). Kalau di layar tarik dana PayPal kursnya beda, isi kurs aktualnya.':' (kurs aktual yang kamu isi).');
  save();return R;
 }
@@ -229,10 +235,10 @@ function fill(){
 }
 for(const id of ['price','shipc','rate','ship','cost','other','target'])$(id).addEventListener('input',e=>{S[id]=e.target.value;render()});
 $('cur').addEventListener('change',e=>{S.cur=e.target.value;S.pp_fix=FIX[S.cur];fill();render()});
-document.querySelectorAll('[data-k]').forEach(e=>e.addEventListener('input',()=>{S[e.dataset.k]=e.value;render()}));
+document.querySelectorAll('[data-k]').forEach(e=>e.addEventListener(e.tagName==='SELECT'?'change':'input',()=>{S[e.dataset.k]=e.value;render()}));
 document.querySelectorAll('[data-m]').forEach(e=>e.addEventListener('input',()=>{S.m[S.method][e.dataset.m]=e.value;render()}));
 document.addEventListener('click',e=>{const b=e.target.closest('[data-met]');if(!b)return;S.method=b.dataset.met;fill();render()});
-$('reset').addEventListener('click',()=>{const keep={};for(const k of ['price','cur','shipc','rate','ship','cost','other','target','method'])keep[k]=S[k];S=Object.assign(structuredClone(DEF),keep);S.pp_fix=FIX[S.cur];fill();render();$('msg').textContent='Tarif dikembalikan ke bawaan.'});
+$('reset').addEventListener('click',()=>{const keep={};for(const k of ['price','cur','shipc','rate','ship','cost','other','target','method','pp_rate'])keep[k]=S[k];S=Object.assign(structuredClone(DEF),keep);S.pp_fix=FIX[S.cur];fill();render();$('msg').textContent='Tarif dikembalikan ke bawaan.'});
 $('copy').addEventListener('click',async()=>{
  const R=render(),P=num(S.price);
  const t=[`Simulasi ${fx(P)} + ongkir ${fx(num(S.shipc))} (kurs ${rp(num(S.rate))}, kurs PayPal ${rp(ppRate())})`,...CH.map(([c])=>`• ${name(c)}: bersih ${rp(R[c].net)}${num(S.cost)?', laba '+rp(R[c].profit):''}`)].join('\n');
