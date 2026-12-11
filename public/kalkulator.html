@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi hasil bersih penjualan</title>
+<meta name="claude:search" content="Kalkulator simulasi hasil bersih penjualan jam tangan dalam rupiah untuk tiga jalur: Chrono24 dengan escrow, PayPal dari Instagram atau website, dan order Chrono24 yang dibayar lewat wire, Wise, transfer bank langsung, atau Western Union. Isi harga jual, kurs, modal dan ongkir; halaman menghitung komisi, fee, selisih kurs, laba dan margin, membandingkan ketiganya dalam grafik batang, dan bisa menghitung harga jual minimum untuk target bersih. Semua tarif bisa diubah.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff6f3,#271e1a);--ink:light-dark(#1a1817,#f3e9e4);--mut:light-dark(#5d5450,#b8aaa3);--line:light-dark(#e9c9c0,#3e322c);--teal:light-dark(#0d7680,#4fb3bc);--cla:light-dark(#990f3d,#e0577f);--in:light-dark(#ffffff,#15100e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 48px}
+h1{font-weight:800;font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-weight:800;font-size:22px;line-height:1.15;margin:0}
+h3{font-size:15px;margin:14px 0 6px}
+p{margin:0 0 10px}
+.lead{color:var(--mut);max-width:68ch}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;margin-top:20px}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}
+label{display:block;font-size:14px;font-weight:600}
+label small{display:block;margin-bottom:4px;font-weight:400;color:var(--mut);font-size:13px}
+input,select{width:100%;font:inherit;font-size:16px;padding:9px 10px;margin-top:4px;min-height:44px;border:1px solid var(--line);border-radius:7px;background:var(--in);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.seg button{flex:1 1 auto;min-height:44px;padding:8px 12px;font:inherit;font-size:15px;border:1px solid var(--line);background:var(--in);color:var(--ink);border-radius:7px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+.bars{display:grid;gap:14px;margin-top:12px}
+.bar .lbl{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:15px}
+.bar .lbl b{font-size:20px;font-weight:800}
+.track{height:30px;background:light-dark(#f6d3ca,#33261f);border-radius:5px;overflow:hidden;display:flex;margin-top:4px}
+.track span{display:block;height:100%}
+.n{background:var(--teal)}.f{background:var(--cla)}.c{background:light-dark(#d98aa2,#8a3a55)}.o{background:light-dark(#b9aaa4,#5d4f49)}
+.best{color:var(--teal);font-weight:700;font-size:13px}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-top:12px}
+.key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+@media(max-width:980px){.cards{grid-template-columns:minmax(0,1fr)}}
+.card{display:flex;flex-direction:column}
+.net{font-size:32px;font-weight:800;line-height:1.1;color:var(--teal);margin:10px 0 2px;overflow-wrap:anywhere}
+.sub{color:var(--mut);font-size:14px}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+td{padding:6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;white-space:nowrap;padding-left:8px}
+td small{color:var(--mut);display:block;font-size:13px}
+tr.tot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
+tr.neg td:last-child{color:var(--cla)}
+tr.prof td:last-child{color:var(--teal);font-weight:700}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details .grid2{margin-top:6px}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+.rev{margin-top:20px}
+.revgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px;align-items:end}
+@media(max-width:700px){.revgrid{grid-template-columns:minmax(0,1fr)}}
+.revout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:500px){.revout{grid-template-columns:minmax(0,1fr)}}
+.revout div{background:var(--in);border:1px solid var(--line);border-radius:7px;padding:10px}
+.revout b{display:block;font-size:20px;font-weight:800;overflow-wrap:anywhere}
+.revout span{font-size:13px;color:var(--mut)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{min-height:44px;padding:8px 16px;font:inherit;font-size:15px;font-weight:600;border-radius:7px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.foot{margin-top:24px;font-size:14px;color:var(--mut);max-width:80ch}
+.foot a{color:var(--teal)}
+.warn{color:var(--cla);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>Berapa yang benar-benar masuk ke rekening?</h1>
+<p class="lead">Simulasi hasil bersih dalam rupiah untuk tiga jalur penjualan: Chrono24 (escrow), PayPal dari Instagram/website, dan order Chrono24 yang dibayar lewat wire, Wise, transfer bank langsung, atau Western Union. Semua tarif bisa kamu ubah di tiap kartu.</p>
+
+<section class="top">
+  <div class="box">
+    <h2>Transaksi</h2>
+    <div class="grid2" style="margin-top:12px">
+      <label>Harga jual<input id="price" type="number" min="0" step="any" inputmode="decimal"></label>
+      <label>Mata uang<select id="cur"><option>USD</option><option>EUR</option><option>GBP</option><option>SGD</option><option>AUD</option></select></label>
+      <label>Kurs tengah (Rp per <span class="curl">USD</span>)<small>Isi kurs hari ini (Google/BI)</small><input id="rate" type="number" min="0" step="any" inputmode="decimal"></label>
+      <label>Modal barang (Rp)<small>Harga beli jamnya</small><input id="cost" type="number" min="0" step="any" inputmode="decimal"></label>
+      <label>Ongkir + asuransi (Rp)<small>Yang kamu tanggung</small><input id="ship" type="number" min="0" step="any" inputmode="decimal"></label>
+      <label>Biaya lain (Rp)<small>Packing, dokumen, dll.</small><input id="other" type="number" min="0" step="any" inputmode="decimal"></label>
+    </div>
+  </div>
+  <div class="box">
+    <h2 id="headline">Perbandingan hasil bersih</h2>
+    <div class="bars" id="bars"></div>
+    <div class="key"><span><i class="n"></i>Bersih ke kamu</span><span><i class="f"></i>Komisi/fee</span><span><i class="c"></i>Selisih kurs</span><span><i class="o"></i>Ongkir & biaya lain</span></div>
+  </div>
+</section>
+
+<section class="cards">
+  <article class="box card" id="k-c24">
+    <h2>Chrono24 (escrow)</h2>
+    <div class="net" id="net-c24"></div><div class="sub" id="sub-c24"></div>
+    <table id="t-c24"></table>
+    <details><summary>Atur biaya Chrono24</summary>
+      <div class="grid2">
+        <label>Komisi Chrono24 (%)<input data-k="c24_comm" type="number" step="any"></label>
+        <label>Komisi minimum (<span class="curl">USD</span>)<input data-k="c24_min" type="number" step="any"></label>
+        <label>Biaya pembayaran/payout (%)<small>Kalau ada di invoice</small><input data-k="c24_pay" type="number" step="any"></label>
+        <label>Potongan SWIFT/perantara (<span class="curl">USD</span>)<input data-k="c24_swift" type="number" step="any"></label>
+        <label>Selisih kurs bank (%)<small>Kurs beli bank vs kurs tengah</small><input data-k="c24_spread" type="number" step="any"></label>
+        <label>Biaya terima bank (Rp)<input data-k="c24_bank" type="number" step="any"></label>
+      </div>
+      <p class="note">Komisi dealer Chrono24 berbeda per paket dan model (laporan menyebut 4–10%). Samakan dengan invoice Chrono24 kamu.</p>
+    </details>
+  </article>
+
+  <article class="box card" id="k-pp">
+    <h2>PayPal (IG/website)</h2>
+    <div class="net" id="net-pp"></div><div class="sub" id="sub-pp"></div>
+    <table id="t-pp"></table>
+    <details><summary>Atur biaya PayPal</summary>
+      <div class="grid2">
+        <label>Fee transaksi (%)<input data-k="pp_pct" type="number" step="any"></label>
+        <label>Fee tetap (<span class="curl">USD</span>)<input data-k="pp_fix" type="number" step="any"></label>
+        <label>Biaya lintas negara (%)<small>Isi 0 kalau sudah termasuk</small><input data-k="pp_xb" type="number" step="any"></label>
+        <label>Selisih kurs PayPal (%)<small>Saat konversi ke IDR</small><input data-k="pp_spread" type="number" step="any"></label>
+        <label>Biaya tarik ke bank (Rp)<input data-k="pp_wd" type="number" step="any"></label>
+      </div>
+      <p class="note">Cek tarif terbaru di halaman Merchant Fees PayPal Indonesia atau dari laporan transaksi di akunmu.</p>
+    </details>
+  </article>
+
+  <article class="box card" id="k-dir">
+    <h2>Chrono24, bayar langsung</h2>
+    <div class="seg" id="seg" role="group" aria-label="Metode pembayaran"></div>
+    <div class="net" id="net-dir"></div><div class="sub" id="sub-dir"></div>
+    <table id="t-dir"></table>
+    <details><summary>Atur biaya&nbsp;<span id="mname"></span></summary>
+      <div class="grid2">
+        <label>Komisi Chrono24 (%)<small>Tetap ditagih walau bayar di luar escrow</small><input data-k="dir_comm" type="number" step="any"></label>
+        <label>Fee metode (%)<input data-m="pct" type="number" step="any"></label>
+        <label>Potongan tetap (<span class="curl">USD</span>)<small>SWIFT/perantara/pengiriman</small><input data-m="fix" type="number" step="any"></label>
+        <label>Selisih kurs (%)<input data-m="spread" type="number" step="any"></label>
+        <label>Biaya terima (Rp)<input data-m="idr" type="number" step="any"></label>
+      </div>
+      <p class="note" id="mnote"></p>
+    </details>
+  </article>
+</section>
+
+<section class="box rev">
+  <h2>Harga jual minimum untuk target bersih</h2>
+  <div class="revgrid" style="margin-top:12px">
+    <label>Target bersih masuk rekening (Rp)<small>Setelah semua biaya, sebelum dikurangi modal</small><input id="target" type="number" min="0" step="any" inputmode="decimal"></label>
+    <div class="revout" id="revout"></div>
+  </div>
+  <div class="acts">
+    <button class="btn pri" id="copy" type="button">Salin ringkasan</button>
+    <button class="btn" id="reset" type="button">Kembalikan tarif bawaan</button>
+    <span id="msg" class="sub" role="status" style="align-self:center"></span>
+  </div>
+</section>
+
+<p class="foot">Tarif bawaan hanya perkiraan awal, bukan tarif resmi: komisi Chrono24 6,5% (angka umum penjual privat; dealer bisa lebih rendah atau lebih tinggi), PayPal 4,4% + fee tetap, dan selisih kurs/potongan transfer yang lazim. Ganti dengan angka dari invoice Chrono24, laporan PayPal, dan mutasi rekeningmu supaya hasilnya akurat. Isian kamu tersimpan di browser ini. Referensi: <a href="https://www.paypal.com/id/webapps/mpp/merchant-fees">PayPal Merchant Fees</a>, <a href="https://www.chrono24.com">Chrono24</a>.</p>
+</main>
+
+<script>
+{
+const DEF={price:5000,cur:'USD',rate:16500,cost:60000000,ship:1500000,other:100000,target:70000000,
+ c24_comm:6.5,c24_min:0,c24_pay:0,c24_swift:15,c24_spread:1.5,c24_bank:0,
+ pp_pct:4.4,pp_fix:0.30,pp_xb:0,pp_spread:3,pp_wd:0,
+ dir_comm:6.5,method:'wire',
+ m:{wire:{pct:0,fix:25,spread:1.5,idr:0},wise:{pct:0,fix:0,spread:0.5,idr:0},bank:{pct:0,fix:10,spread:1.5,idr:0},wu:{pct:0,fix:0,spread:3,idr:0}}};
+const MET={wire:['Wire (SWIFT)','Transfer internasional: biasanya ada potongan bank perantara dan bank penerima, plus kurs beli bank.'],
+ wise:['Wise','Kalau pembeli mengirim via Wise ke rekening IDR, fee biasanya ditanggung pengirim dan kurs mendekati kurs tengah. Kalau kamu terima dalam valas lalu konversi sendiri, isi fee konversinya.'],
+ bank:['Direct to bank','Transfer ke rekening valas/IDR kamu. Isi potongan dan kurs sesuai mutasi rekening.'],
+ wu:['Western Union','Biasanya tanpa biaya terima, tapi kurs WU umumnya lebih rendah dari kurs tengah.']};
+const KEY='kalk-jual-v1';
+let S;
+try{S=Object.assign(structuredClone(DEF),JSON.parse(localStorage.getItem(KEY)||'{}'));S.m=Object.assign(structuredClone(DEF.m),S.m||{})}catch(e){S=structuredClone(DEF)}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
+const rp=x=>(x<0?'−':'')+'Rp '+Math.round(Math.abs(x)).toLocaleString('id-ID');
+const fx=x=>S.cur+' '+x.toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct=x=>x.toLocaleString('id-ID',{maximumFractionDigits:1})+'%';
+
+function calc(ch,P){
+ const K=num(S.rate),gross=P*K,loc=num(S.ship)+num(S.other);
+ let rows=[],fee=0,conv=0;
+ if(ch==='c24'){
+  const comm=Math.max(P*num(S.c24_comm)/100,num(S.c24_min)),pay=P*num(S.c24_pay)/100,sw=num(S.c24_swift);
+  const rec=Math.max(P-comm-pay-sw,0);conv=rec*K*num(S.c24_spread)/100;
+  fee=(comm+pay+sw)*K+num(S.c24_bank);
+  rows=[['Komisi Chrono24',comm*K,fx(comm)+' ('+pct(num(S.c24_comm))+')'],['Biaya pembayaran/payout',pay*K,fx(pay)],['Potongan SWIFT/perantara',sw*K,fx(sw)],['Biaya terima bank',num(S.c24_bank)],['Selisih kurs bank',conv,pct(num(S.c24_spread))+' dari '+fx(rec)]];
+ }else if(ch==='pp'){
+  const f=P*(num(S.pp_pct)+num(S.pp_xb))/100+num(S.pp_fix);
+  const rec=Math.max(P-f,0);conv=rec*K*num(S.pp_spread)/100;
+  fee=f*K+num(S.pp_wd);
+  rows=[['Fee PayPal',f*K,pct(num(S.pp_pct)+num(S.pp_xb))+' + '+fx(num(S.pp_fix))],['Biaya tarik ke bank',num(S.pp_wd)],['Selisih kurs PayPal',conv,pct(num(S.pp_spread))+' dari '+fx(rec)]];
+ }else{
+  const m=S.m[S.method],comm=P*num(S.dir_comm)/100,mf=P*num(m.pct)/100+num(m.fix);
+  const rec=Math.max(P-mf,0);conv=rec*K*num(m.spread)/100;
+  fee=(comm+mf)*K+num(m.idr);
+  rows=[['Komisi Chrono24',comm*K,fx(comm)+' ('+pct(num(S.dir_comm))+')'],['Potongan '+MET[S.method][0],mf*K,fx(mf)],['Biaya terima',num(m.idr)],['Selisih kurs',conv,pct(num(m.spread))+' dari '+fx(rec)]];
+ }
+ const net=gross-fee-conv-loc;
+ return {gross,fee,conv,loc,net,rows,profit:net-num(S.cost)};
+}
+const CH=[['c24','Chrono24 (escrow)'],['pp','PayPal'],['dir','Chrono24 bayar langsung']];
+const chName=c=>c==='dir'?'Chrono24 + '+MET[S.method][0]:CH.find(x=>x[0]===c)[1];
+
+function solve(ch,T){
+ if(num(S.rate)<=0)return NaN;
+ let lo=0,hi=1;while(calc(ch,hi).net<T&&hi<1e9)hi*=2;
+ if(hi>=1e9)return NaN;
+ for(let i=0;i<60;i++){const mid=(lo+hi)/2;calc(ch,mid).net<T?lo=mid:hi=mid}
+ return hi;
+}
+
+function render(){
+ document.querySelectorAll('.curl').forEach(e=>e.textContent=S.cur);
+ const P=num(S.price),R={};
+ for(const [c] of CH)R[c]=calc(c,P);
+ const best=Object.keys(R).reduce((a,b)=>R[b].net>R[a].net?b:a);
+ const g=Math.max(...Object.values(R).map(r=>r.gross),1);
+ const w=x=>Math.max(x,0)/g*100+'%';
+ $('bars').innerHTML=CH.map(([c])=>{const r=R[c];return `<div class="bar"><div class="lbl"><span>${chName(c)} ${c===best&&P>0?'<span class="best">· paling besar</span>':''}</span><b>${rp(r.net)}</b></div>
+ <div class="track" aria-hidden="true"><span class="n" style="width:${w(r.net)}"></span><span class="f" style="width:${w(r.fee)}"></span><span class="c" style="width:${w(r.conv)}"></span><span class="o" style="width:${w(r.loc)}"></span></div>
+ <div class="sub">Terpotong ${rp(r.gross-r.net)} (${r.gross?pct((r.gross-r.net)/r.gross*100):'0%'}) · laba ${rp(r.profit)}</div></div>`}).join('');
+ const worst=Object.keys(R).reduce((a,b)=>R[b].net<R[a].net?b:a);
+ $('headline').textContent=P>0&&num(S.rate)>0?`${chName(best)} memberi ${rp(R[best].net-R[worst].net)} lebih banyak dari ${chName(worst)}`:'Isi harga jual dan kurs';
+ for(const [c] of CH){
+  const r=R[c];
+  $('net-'+c).textContent=rp(r.net);
+  $('sub-'+c).innerHTML=`bersih masuk rekening · laba <b>${rp(r.profit)}</b>${r.gross?' · margin '+pct(r.profit/r.gross*100):''}`+(r.profit<0?' <span class="warn">rugi</span>':'');
+  $('t-'+c).innerHTML=`<tr><td>Harga jual<small>${fx(P)} × ${rp(num(S.rate))}</small></td><td>${rp(r.gross)}</td></tr>`+
+   r.rows.filter(x=>x[1]).map(x=>`<tr class="neg"><td>${x[0]}${x[2]?'<small>'+x[2]+'</small>':''}</td><td>−${rp(x[1])}</td></tr>`).join('')+
+   (r.loc?`<tr class="neg"><td>Ongkir & biaya lain</td><td>−${rp(r.loc)}</td></tr>`:'')+
+   `<tr class="tot"><td>Bersih ke kamu</td><td>${rp(r.net)}</td></tr><tr><td>Modal</td><td>−${rp(num(S.cost))}</td></tr><tr class="prof"><td>Laba</td><td>${rp(r.profit)}</td></tr>`;
+ }
+ const T=num(S.target);
+ $('revout').innerHTML=CH.map(([c])=>{const p=solve(c,T);return `<div><span>${chName(c)}</span><b>${isFinite(p)?fx(Math.ceil(p)):'—'}</b><span>${isFinite(p)?'laba '+rp(T-num(S.cost)):''}</span></div>`}).join('');
+ $('seg').innerHTML=Object.keys(MET).map(k=>`<button type="button" data-met="${k}" aria-pressed="${k===S.method}">${MET[k][0]}</button>`).join('');
+ $('mname').textContent=MET[S.method][0];$('mnote').textContent=MET[S.method][1];
+ save();return R;
+}
+
+function fill(){
+ for(const id of ['price','cur','rate','cost','ship','other','target'])$(id).value=S[id];
+ document.querySelectorAll('[data-k]').forEach(e=>e.value=S[e.dataset.k]);
+ document.querySelectorAll('[data-m]').forEach(e=>e.value=S.m[S.method][e.dataset.m]);
+}
+for(const id of ['price','rate','cost','ship','other','target'])$(id).addEventListener('input',e=>{S[id]=e.target.value;render()});
+$('cur').addEventListener('change',e=>{S.cur=e.target.value;render()});
+document.querySelectorAll('[data-k]').forEach(e=>e.addEventListener('input',()=>{S[e.dataset.k]=e.value;render()}));
+document.querySelectorAll('[data-m]').forEach(e=>e.addEventListener('input',()=>{S.m[S.method][e.dataset.m]=e.value;render()}));
+$('seg').addEventListener('click',e=>{const b=e.target.closest('[data-met]');if(!b)return;S.method=b.dataset.met;fill();render()});
+$('reset').addEventListener('click',()=>{const keep={price:S.price,cur:S.cur,rate:S.rate,cost:S.cost,ship:S.ship,other:S.other,target:S.target,method:S.method};S=Object.assign(structuredClone(DEF),keep);fill();render();$('msg').textContent='Tarif dikembalikan ke bawaan.'});
+$('copy').addEventListener('click',async()=>{
+ const R=render(),P=num(S.price);
+ const t=[`Simulasi penjualan ${fx(P)} (kurs ${rp(num(S.rate))})`,...CH.map(([c])=>`• ${chName(c)}: bersih ${rp(R[c].net)}, laba ${rp(R[c].profit)}`)].join('\n');
+ try{await navigator.clipboard.writeText(t);$('msg').textContent='Ringkasan tersalin.'}catch(e){$('msg').textContent='Gagal menyalin; browser menolak akses clipboard.'}
+});
+fill();render();
+}
+</script>
+</body>
+</html>
