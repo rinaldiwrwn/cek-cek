@@ -94,6 +94,7 @@ details .grid2{margin-top:6px}
       <label>Biaya lain (Rp)<small>Packing, dokumen, dll.</small><input id="other" type="number" min="0" step="any" inputmode="decimal"></label>
       <label>Komisi Chrono24 (%)<small>Dari harga barang, ongkir tidak kena</small><input data-k="c24" type="number" step="any"></label>
       <label>Expected payout Chrono24 (<span class="curl">USD</span>)<small id="payhint">Opsional, dari layar Make an offer</small><input data-k="c24pay" type="number" step="any" placeholder="pakai komisi %"></label>
+      <label>Biaya bayar invoice komisi (%)<small>Invoice ditagih dalam EUR; kurs/fee saat kamu membayarnya</small><input data-k="c24fx" type="number" step="any"></label>
     </div>
   </div>
   <div class="box">
@@ -146,12 +147,12 @@ details .grid2{margin-top:6px}
   </div>
 </section>
 
-<p class="foot">Tarif PayPal bawaan dari <a href="https://www.paypal.com/id/webapps/mpp/merchant-fees">PayPal Merchant Fees</a> (versi 28 Oktober 2026): penjual di Indonesia menerima pembayaran internasional 4,40% + fee tetap (USD 0,30; EUR 0,35; GBP 0,20; SGD 0,50; AUD 0,30), dan tarik dana ke rekening IDR gratis di atas Rp 1.500.000, Rp 16.000 di bawahnya. PayPal menyebut selisih kurs 3,0% di atas kurs dasarnya sendiri; dibanding kurs Google hasilnya biasanya lebih lebar, jadi bawaannya 3,5% seperti di sheet kamu. Komisi Chrono24 6,95% dari harga barang saja (cocok dengan layar Make an offer: USD 274 + ongkir 60, payout USD 315) dan biaya transfer langsung adalah perkiraan; sesuaikan dengan invoice dan mutasi rekening. Rumus fee PayPal ini cocok dengan transaksi nyata: 4,40% × USD 224,00 + USD 0,30 = USD 10,16. Isian tersimpan di browser ini.</p>
+<p class="foot">Tarif PayPal bawaan dari <a href="https://www.paypal.com/id/webapps/mpp/merchant-fees">PayPal Merchant Fees</a> (versi 28 Oktober 2026): penjual di Indonesia menerima pembayaran internasional 4,40% + fee tetap (USD 0,30; EUR 0,35; GBP 0,20; SGD 0,50; AUD 0,30), dan tarik dana ke rekening IDR gratis di atas Rp 1.500.000, Rp 16.000 di bawahnya. PayPal menyebut selisih kurs 3,0% di atas kurs dasarnya sendiri; dibanding kurs Google hasilnya biasanya lebih lebar, jadi bawaannya 3,5% seperti di sheet kamu. Komisi Chrono24 6,95% dari harga barang saja (cocok dengan layar Make an offer: USD 274 + ongkir 60, payout USD 315; invoice Februari 2026 masih 6,5%). Komisi ditagih terpisah lewat invoice dalam EUR, jadi dihitung di luar dana yang kamu terima dan biaya transfer langsung adalah perkiraan; sesuaikan dengan invoice dan mutasi rekening. Rumus fee PayPal ini cocok dengan transaksi nyata: 4,40% × USD 224,00 + USD 0,30 = USD 10,16. Isian tersimpan di browser ini.</p>
 </main>
 
 <script>
 {
-const DEF={price:300,cur:'USD',shipc:60,rate:18378,ship:1012000,c24pay:'',cost:0,other:0,target:5000000,
+const DEF={price:300,cur:'USD',shipc:60,rate:18378,ship:1012000,c24pay:'',c24fx:0,cost:0,other:0,target:5000000,
  c24:6.95,pp_spread:3.5,pp_rate:'',pp_pct:4.4,pp_fix:0.30,method:'wise',
  m:{wise:{pct:0,fix:0,spread:0,idr:0,rate:''},wire:{pct:0,fix:25,spread:1.5,idr:0,rate:''},bank:{pct:0,fix:10,spread:1.5,idr:0,rate:''},wu:{pct:0,fix:0,spread:3,idr:0,rate:''}}};
 const FIX={USD:0.30,EUR:0.35,GBP:0.20,SGD:0.50,AUD:0.30};
@@ -185,16 +186,16 @@ function calc(c,P){
  let pay,R,idr=0,payNote,rateNote;
  if(kind==='pp'){pay=charge*num(S.pp_pct)/100+num(S.pp_fix);R=ppRate();payNote=pct(num(S.pp_pct))+' × '+fx(charge)+' + '+fx(num(S.pp_fix));rateNote='kurs PayPal '+rp(R)}
  else{const m=S.m[S.method];pay=charge*num(m.pct)/100+num(m.fix);R=blank(m.rate)?K*(1-num(m.spread)/100):num(m.rate);idr=num(m.idr);payNote=(num(m.pct)?pct(num(m.pct))+' + ':'')+fx(num(m.fix));rateNote='kurs '+rp(R)}
- const rec=Math.max(charge-comm-pay,0),recRp=rec*R;
+ const rec=Math.max(charge-pay,0),commRp=comm*K*(1+num(S.c24fx)/100),recRp=rec*R;
  if(kind==='pp')idr+=recRp>0&&recRp<1500000?16000:0;
  const gross=charge*K,conv=rec*(K-R),loc=shipRp()+num(S.other);
- const net=recRp-idr-loc;
- const rows=[['Komisi Chrono24',comm*K,fx(comm)+' ('+pct(c24rate())+' dari harga barang'+(blank(S.c24pay)?'':', dari payout Chrono24')+')'],
+ const net=recRp-commRp-idr-loc;
+ const rows=[['Komisi Chrono24',commRp,fx(comm)+' ('+pct(c24rate())+' dari harga barang'+(blank(S.c24pay)?'':', dari payout Chrono24')+')'+(num(S.c24fx)?' + '+pct(num(S.c24fx))+' biaya bayar invoice':'')],
   [kind==='pp'?'Fee PayPal':'Potongan '+MET[S.method][0],pay*K,fx(pay)+' · '+payNote],
   ['Selisih kurs',conv,'Diterima '+fx(rec)+' · '+rateNote],
   [kind==='pp'?'Biaya tarik dana':'Biaya terima',idr,kind==='pp'?'Penarikan di bawah Rp 1.500.000':''],
   ['Ongkir riil',shipRp(),blank(S.ship)?fx(num(S.shipc))+' × kurs tengah':''],['Biaya lain',num(S.other),'']];
- return {gross,comm:comm*K,fee:pay*K+idr,conv,loc,net,rows,rec,R,profit:net-num(S.cost)};
+ return {gross,comm:commRp,fee:pay*K+idr,conv,loc,net,rows,rec,R,profit:net-num(S.cost)};
 }
 function solve(c,T){
  if(num(S.rate)<=0)return NaN;
